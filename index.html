@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Romansh — guess the romance book</title>
+<meta name="description" content="A Wordle-style daily guessing game for modern romance books. Guess the book by author, year, pages, spice and tropes." />
+<meta property="og:title" content="Romansh — guess the romance book" />
+<meta property="og:description" content="A Wordle-style daily guessing game for modern romance books." />
+<meta property="og:type" content="website" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.4.0/dist/tabler-icons.min.css" />
+<style>
+  :root{
+    --bg:#fbf7f4; --surface:#ffffff; --surface2:#f5efe9; --ink:#2a2320; --muted:#8a7d74;
+    --hint:#b4a89f; --line:rgba(60,40,30,0.12); --line2:rgba(60,40,30,0.22);
+    --accent:#b13b6b; --accent-soft:#fbe9f0;
+    --ok-bg:#e7f3ec; --ok-fg:#1d7a4d; --ok-line:#9fd4b6;
+    --mid-bg:#fdf0db; --mid-fg:#9a6510; --mid-line:#f0c97f;
+    --no-bg:#f3ede8; --no-fg:#8a7d74; --no-line:rgba(60,40,30,0.12);
+    --radius-md:8px; --radius-lg:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1a1614; --surface:#241f1c; --surface2:#2c2622; --ink:#f2ebe6; --muted:#a89c93;
+      --hint:#7a6f67; --line:rgba(255,235,225,0.12); --line2:rgba(255,235,225,0.22);
+      --accent:#e8729e; --accent-soft:#3a2530;
+      --ok-bg:#16352a; --ok-fg:#6fd49e; --ok-line:#2c6b4d;
+      --mid-bg:#3a2e16; --mid-fg:#e8c074; --mid-line:#6b5320;
+      --no-bg:#2c2622; --no-fg:#a89c93; --no-line:rgba(255,235,225,0.12);
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Inter",system-ui,-apple-system,sans-serif;
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+    min-height:100vh; padding:24px 16px 48px;
+  }
+  .wrap{max-width:680px; margin:0 auto;}
+  .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);}
+  header.top{display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;}
+  .brand{font-family:"Fraunces",serif; font-size:30px; font-weight:600; margin:0; letter-spacing:-0.01em; color:var(--accent);}
+  .tagline{font-size:13px; color:var(--muted); margin:2px 0 0;}
+  button{
+    font-family:inherit; cursor:pointer; background:transparent; color:var(--ink);
+    border:0.5px solid var(--line2); border-radius:var(--radius-md);
+    padding:8px 12px; font-size:14px; transition:background .15s, transform .05s;
+  }
+  button:hover{background:var(--surface2);}
+  button:active{transform:scale(0.98);}
+  .icon-btn{width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center;}
+  #legend{display:none; font-size:12px; color:var(--muted); background:var(--surface2); border-radius:var(--radius-md); padding:11px 13px; margin-bottom:16px; line-height:1.6;}
+  #legend b{color:var(--ink); font-weight:500;}
+  .g-ok{color:var(--ok-fg);} .g-mid{color:var(--mid-fg);}
+  .searchbox{position:relative; margin-bottom:14px;}
+  input[type=text]{
+    width:100%; font-family:inherit; font-size:15px; color:var(--ink);
+    background:var(--surface); border:0.5px solid var(--line2); border-radius:var(--radius-md);
+    height:42px; padding:0 12px 0 36px; outline:none; transition:box-shadow .15s, border-color .15s;
+  }
+  input[type=text]:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);}
+  input[type=text]:disabled{opacity:0.6;}
+  .search-ic{position:absolute; left:11px; top:50%; transform:translateY(-50%); font-size:17px; color:var(--hint);}
+  #results{display:none; position:relative; margin-top:4px; border:0.5px solid var(--line2); border-radius:var(--radius-md); background:var(--surface); max-height:200px; overflow-y:auto; z-index:5;}
+  .opt{padding:9px 13px; cursor:pointer; font-size:14px;}
+  .opt:not(:last-child){border-bottom:0.5px solid var(--line);}
+  .opt .a{color:var(--muted); font-size:12px;}
+  .head-row{display:grid; grid-template-columns:1.8fr .85fr .85fr .9fr 1.8fr; gap:6px; font-size:10.5px; color:var(--hint); text-transform:uppercase; letter-spacing:.04em; padding:0 2px 6px;}
+  #board{display:flex; flex-direction:column; gap:6px;}
+  .row{display:grid; grid-template-columns:1.8fr .85fr .85fr .9fr 1.8fr; gap:6px;}
+  .cell{border-radius:var(--radius-md); padding:8px 6px; font-size:12px; line-height:1.35; display:flex; flex-direction:column; justify-content:center; min-height:48px; border:0.5px solid var(--no-line); background:var(--no-bg); color:var(--no-fg);}
+  .cell .ttl{font-weight:500; color:var(--ink);}
+  .cell .sub{font-size:11px;}
+  .cell.ok{background:var(--ok-bg); border-color:var(--ok-line);}
+  .cell.ok .ttl{color:var(--ok-fg);} .cell.ok .sub{color:var(--ok-fg);}
+  .cell.mid{background:var(--mid-bg); border-color:var(--mid-line);}
+  .cell.mid .ttl{color:var(--mid-fg);}
+  .cell.empty{background:transparent; border:0.5px dashed var(--line); min-height:48px;}
+  .center{align-items:center; text-align:center;}
+  .tropecell{border-radius:var(--radius-md); padding:6px; min-height:48px; display:flex; flex-wrap:wrap; align-content:center; border:0.5px solid var(--no-line); background:var(--no-bg);}
+  .tropecell.ok{background:var(--ok-bg); border-color:var(--ok-line);}
+  .tropecell.mid{background:var(--mid-bg); border-color:var(--mid-line);}
+  .tag{display:inline-block; border-radius:6px; padding:1px 6px; margin:1px 2px 1px 0; font-size:11px; background:var(--surface2); color:var(--muted);}
+  .tag.hit{background:var(--ok-bg); color:var(--ok-fg);}
+  #status{margin-top:16px; display:none;}
+  .result-card{border-radius:var(--radius-lg); padding:16px; text-align:center; background:var(--surface2);}
+  .result-card.win{background:var(--ok-bg);}
+  .result-card h3{margin:0 0 4px; font-size:16px; font-weight:600;}
+  .result-card.win h3{color:var(--ok-fg);}
+  .result-card p{margin:0; font-size:14px; color:var(--ink);}
+  .share-row{display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap;}
+  footer{margin-top:32px; text-align:center; font-size:12px; color:var(--hint);}
+  footer a{color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="sr-only">Romansh, a Wordle-style guessing game for modern romance books</h1>
+  <header class="top">
+    <div>
+      <p class="brand">Romansh</p>
+      <p class="tagline">Guess the daily romance book in 6 tries</p>
+    </div>
+    <button class="icon-btn" id="howto" aria-label="How to play"><i class="ti ti-help" aria-hidden="true"></i></button>
+  </header>
+
+  <div id="legend">
+    Pick a book each round — each cell shows how it compares to today's secret book.
+    <span class="g-ok">Green</span> = exact match.
+    <span class="g-mid">Amber</span> = partial (a shared trope, or within 3 years / 60 pages).
+    Arrows on <b>Year</b> &amp; <b>Pages</b> point toward the answer (↑ higher, ↓ lower).
+    <b>Spicy</b> is yes/no: green when your guess's heat matches the answer.
+  </div>
+
+  <div class="searchbox">
+    <i class="ti ti-search search-ic" aria-hidden="true"></i>
+    <input id="search" type="text" autocomplete="off" placeholder="Type a book title to guess…" />
+    <div id="results"></div>
+  </div>
+
+  <div class="head-row">
+    <span>Author</span><span>Year</span><span>Pages</span><span>Spicy</span><span>Tropes</span>
+  </div>
+  <div id="board"></div>
+
+  <div id="status"></div>
+
+  <footer>
+    A fan-made guessing game · new book every day<br/>
+    <span id="puzzle-no"></span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const BOOKS = [
+    {t:"It Ends with Us", a:"Colleen Hoover", y:2016, p:384, sm:true, tr:["Emotional","Second Chance","Contemporary"]},
+    {t:"Verity", a:"Colleen Hoover", y:2018, p:336, sm:true, tr:["Dark","Suspense","Forbidden"]},
+    {t:"The Hating Game", a:"Sally Thorne", y:2016, p:384, sm:false, tr:["Enemies to Lovers","Workplace","Slow Burn"]},
+    {t:"Beach Read", a:"Emily Henry", y:2020, p:368, sm:false, tr:["Enemies to Lovers","Forced Proximity","Contemporary"]},
+    {t:"People We Meet on Vacation", a:"Emily Henry", y:2021, p:384, sm:false, tr:["Friends to Lovers","Slow Burn","Contemporary"]},
+    {t:"Book Lovers", a:"Emily Henry", y:2022, p:384, sm:false, tr:["Enemies to Lovers","Forced Proximity","Slow Burn"]},
+    {t:"The Spanish Love Deception", a:"Elena Armas", y:2021, p:485, sm:true, tr:["Fake Dating","Enemies to Lovers","Slow Burn"]},
+    {t:"The Love Hypothesis", a:"Ali Hazelwood", y:2021, p:384, sm:true, tr:["Fake Dating","STEM","Forced Proximity"]},
+    {t:"Love on the Brain", a:"Ali Hazelwood", y:2022, p:368, sm:true, tr:["Enemies to Lovers","STEM","Workplace"]},
+    {t:"Red, White & Royal Blue", a:"Casey McQuiston", y:2019, p:421, sm:true, tr:["Enemies to Lovers","LGBTQ","Forbidden"]},
+    {t:"The Seven Husbands of Evelyn Hugo", a:"Taylor Jenkins Reid", y:2017, p:389, sm:false, tr:["LGBTQ","Historical","Emotional"]},
+    {t:"Icebreaker", a:"Hannah Grace", y:2022, p:436, sm:true, tr:["Sports","Forced Proximity","Slow Burn"]},
+    {t:"Twisted Love", a:"Ana Huang", y:2021, p:336, sm:true, tr:["Dark","Forbidden","Brother's Best Friend"]},
+    {t:"Punk 57", a:"Penelope Douglas", y:2016, p:357, sm:true, tr:["Enemies to Lovers","Dark","Pen Pals"]},
+    {t:"Ugly Love", a:"Colleen Hoover", y:2014, p:336, sm:true, tr:["Emotional","Slow Burn","Contemporary"]},
+    {t:"A Court of Thorns and Roses", a:"Sarah J. Maas", y:2015, p:419, sm:true, tr:["Fantasy","Slow Burn","Forbidden"]},
+    {t:"Fourth Wing", a:"Rebecca Yarros", y:2023, p:528, sm:true, tr:["Fantasy","Enemies to Lovers","Slow Burn"]},
+    {t:"The Unhoneymooners", a:"Christina Lauren", y:2019, p:400, sm:false, tr:["Enemies to Lovers","Forced Proximity","Fake Dating"]},
+    {t:"Happy Place", a:"Emily Henry", y:2023, p:400, sm:false, tr:["Second Chance","Fake Dating","Forced Proximity"]},
+    {t:"Things We Never Got Over", a:"Lucy Score", y:2020, p:485, sm:true, tr:["Small Town","Grumpy Sunshine","Slow Burn"]},
+    {t:"The Deal", a:"Elle Kennedy", y:2015, p:367, sm:true, tr:["Sports","Fake Dating","Friends to Lovers"]},
+    {t:"November 9", a:"Colleen Hoover", y:2015, p:320, sm:true, tr:["Slow Burn","Emotional","Contemporary"]},
+    {t:"King of Wrath", a:"Ana Huang", y:2022, p:384, sm:true, tr:["Arranged Marriage","Dark","Workplace"]},
+    {t:"Funny Story", a:"Emily Henry", y:2024, p:400, sm:false, tr:["Fake Dating","Forced Proximity","Small Town"]},
+    {t:"Check & Mate", a:"Ali Hazelwood", y:2023, p:368, sm:false, tr:["Enemies to Lovers","Slow Burn","Young Adult"]},
+    {t:"Credence", a:"Penelope Douglas", y:2020, p:483, sm:true, tr:["Dark","Forbidden","Forced Proximity"]},
+    {t:"Haunting Adeline", a:"H. D. Carlton", y:2021, p:577, sm:true, tr:["Dark","Stalker","Suspense"]},
+    {t:"Kingdom of the Wicked", a:"Kerri Maniscalco", y:2020, p:436, sm:true, tr:["Fantasy","Forbidden","Enemies to Lovers"]},
+    {t:"A Touch of Darkness", a:"Scarlett St. Clair", y:2019, p:339, sm:true, tr:["Fantasy","Mythology","Forbidden"]},
+    {t:"Birthday Girl", a:"Penelope Douglas", y:2018, p:382, sm:true, tr:["Age Gap","Forbidden","Forced Proximity"]},
+    {t:"Corrupt", a:"Penelope Douglas", y:2015, p:412, sm:true, tr:["Dark","Enemies to Lovers","Revenge"]},
+    {t:"Love Theoretically", a:"Ali Hazelwood", y:2023, p:387, sm:true, tr:["Enemies to Lovers","STEM","Fake Dating"]},
+    {t:"The Ritual", a:"Shantel Tessier", y:2021, p:558, sm:true, tr:["Dark","Forbidden","Secret Society"]},
+    {t:"Den of Vipers", a:"K. A. Knight", y:2020, p:481, sm:true, tr:["Dark","Reverse Harem","Captive"]},
+    {t:"Iron Flame", a:"Rebecca Yarros", y:2023, p:640, sm:true, tr:["Fantasy","Enemies to Lovers","Slow Burn"]},
+    {t:"A Court of Mist and Fury", a:"Sarah J. Maas", y:2016, p:626, sm:true, tr:["Fantasy","Fated Mates","Slow Burn"]},
+    {t:"Lights Out", a:"Navessa Allen", y:2024, p:368, sm:true, tr:["Dark","Stalker","Masked"]},
+    {t:"Butcher & Blackbird", a:"Brynne Weaver", y:2023, p:316, sm:true, tr:["Dark","Enemies to Lovers","Serial Killer"]},
+    {t:"Bride", a:"Ali Hazelwood", y:2024, p:416, sm:true, tr:["Fated Mates","Arranged Marriage","Paranormal"]},
+    {t:"Behind the Net", a:"Stephanie Archer", y:2023, p:430, sm:true, tr:["Sports","Fake Dating","Grumpy Sunshine"]},
+    {t:"The Pucking Wrong Number", a:"C. R. Jane", y:2023, p:430, sm:true, tr:["Sports","Stalker","Forbidden"]},
+    {t:"Hooked", a:"Emily McIntire", y:2021, p:328, sm:true, tr:["Dark","Villain","Age Gap"]},
+    {t:"Sweet Temptation", a:"Cora Reilly", y:2018, p:380, sm:true, tr:["Mafia","Arranged Marriage","Forbidden"]},
+    {t:"Bared to You", a:"Sylvia Day", y:2012, p:338, sm:true, tr:["Billionaire","Emotional","Contemporary"]},
+    {t:"Beautiful Disaster", a:"Jamie McGuire", y:2011, p:416, sm:true, tr:["Bad Boy","Enemies to Lovers","New Adult"]}
+  ];
+  const seen=new Set();
+  const books=BOOKS.filter(b=>{const k=b.t+b.a; if(seen.has(k))return false; seen.add(k); return true;});
+
+  // Deterministic "book of the day" so everyone playing on the same date gets the same answer
+  const EPOCH = Date.UTC(2024,0,1);
+  const today = new Date();
+  const dayNum = Math.floor((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()) - EPOCH)/86400000);
+  const answer = books[((dayNum % books.length) + books.length) % books.length];
+  document.getElementById('puzzle-no').textContent = "Puzzle #" + (dayNum+1);
+
+  const MAX=6; let guesses=[]; let over=false;
+
+  const search=document.getElementById('search');
+  const results=document.getElementById('results');
+  const board=document.getElementById('board');
+  const statusEl=document.getElementById('status');
+
+  document.getElementById('howto').addEventListener('click',()=>{
+    const l=document.getElementById('legend');
+    l.style.display = l.style.display==='block' ? 'none' : 'block';
+  });
+
+  function numCell(val,target,near){
+    const exact=val===target, close=Math.abs(val-target)<=near;
+    const cls = exact?'ok':close?'mid':'';
+    let arrow='';
+    if(!exact){ arrow = val<target ? ' <i class="ti ti-arrow-up" aria-hidden="true"></i>' : ' <i class="ti ti-arrow-down" aria-hidden="true"></i>'; }
+    return `<div class="cell center ${cls}"><span class="ttl">${val}${arrow}</span></div>`;
+  }
+  function spiceCell(val,target){
+    const cls = val===target ? 'ok' : '';
+    const label = val?'Spicy':'Sweet';
+    const icon = val?'ti-flame':'ti-cup';
+    return `<div class="cell center ${cls}"><span class="ttl"><i class="ti ${icon}" aria-hidden="true"></i> ${label}</span></div>`;
+  }
+  function tropeCell(guessTr,ansTr){
+    const setA=new Set(ansTr);
+    const tags=guessTr.map(t=>`<span class="tag ${setA.has(t)?'hit':''}">${t}</span>`).join('');
+    const matchCount=guessTr.filter(t=>setA.has(t)).length;
+    const allMatch = matchCount===ansTr.length && guessTr.length===ansTr.length;
+    const cls = allMatch?'ok':matchCount>0?'mid':'';
+    return `<div class="tropecell ${cls}">${tags}</div>`;
+  }
+  function render(){
+    board.innerHTML='';
+    guesses.forEach(g=>{
+      const authOK=g.a===answer.a;
+      const row=document.createElement('div'); row.className='row';
+      row.innerHTML =
+        `<div class="cell ${authOK?'ok':''}"><span class="ttl">${g.t}</span><span class="sub" style="color:${authOK?'var(--ok-fg)':'var(--muted)'}">${g.a}</span></div>`
+        + numCell(g.y,answer.y,3) + numCell(g.p,answer.p,60) + spiceCell(g.sm,answer.sm) + tropeCell(g.tr,answer.tr);
+      board.appendChild(row);
+    });
+    for(let i=guesses.length;i<MAX;i++){
+      const row=document.createElement('div'); row.className='row';
+      for(let j=0;j<5;j++) row.innerHTML+=`<div class="cell empty"></div>`;
+      board.appendChild(row);
+    }
+  }
+  function shareGrid(){
+    const lines = guesses.map(g=>{
+      const auth=g.a===answer.a?'🟩':'⬜';
+      const yr=g.y===answer.y?'🟩':Math.abs(g.y-answer.y)<=3?'🟨':'⬜';
+      const pg=g.p===answer.p?'🟩':Math.abs(g.p-answer.p)<=60?'🟨':'⬜';
+      const sp=g.sm===answer.sm?'🟩':'⬜';
+      const setA=new Set(answer.tr); const mc=g.tr.filter(t=>setA.has(t)).length;
+      const tp=mc===answer.tr.length?'🟩':mc>0?'🟨':'⬜';
+      return auth+yr+pg+sp+tp;
+    }).join('\n');
+    const win = guesses.length && guesses[guesses.length-1].t===answer.t && guesses[guesses.length-1].a===answer.a;
+    return `Romansh #${dayNum+1} ${win?guesses.length:'X'}/6\n`+lines;
+  }
+  function finish(win){
+    over=true; search.disabled=true; search.placeholder=win?'Solved!':'Out of guesses'; results.style.display='none';
+    statusEl.style.display='block';
+    statusEl.innerHTML =
+      `<div class="result-card ${win?'win':''}">
+        <h3>${win?'Nailed it in '+guesses.length+(guesses.length===1?' guess!':' guesses!'):'The answer was'}</h3>
+        <p>${answer.t} — ${answer.a} (${answer.y})</p>
+        <div class="share-row">
+          <button id="share"><i class="ti ti-share" aria-hidden="true"></i> Share result</button>
+        </div>
+      </div>`;
+    document.getElementById('share').addEventListener('click',async()=>{
+      const text=shareGrid();
+      try{
+        if(navigator.share){ await navigator.share({text}); }
+        else { await navigator.clipboard.writeText(text); flash('Copied to clipboard!'); }
+      }catch(e){
+        try{ await navigator.clipboard.writeText(text); flash('Copied to clipboard!'); }catch(_){}
+      }
+    });
+  }
+  function flash(msg){
+    const b=document.getElementById('share'); const old=b.innerHTML;
+    b.innerHTML='<i class="ti ti-check" aria-hidden="true"></i> '+msg;
+    setTimeout(()=>b.innerHTML=old,1600);
+  }
+  function submit(book){
+    if(over) return;
+    guesses.push(book); search.value=''; results.style.display='none'; render();
+    if(book.t===answer.t && book.a===answer.a) finish(true);
+    else if(guesses.length>=MAX) finish(false);
+  }
+  search.addEventListener('input',()=>{
+    const q=search.value.trim().toLowerCase();
+    if(!q){ results.style.display='none'; return; }
+    const guessed=new Set(guesses.map(g=>g.t+g.a));
+    const matches=books.filter(b=>!guessed.has(b.t+b.a) && (b.t.toLowerCase().includes(q)||b.a.toLowerCase().includes(q))).slice(0,8);
+    if(!matches.length){ results.style.display='none'; return; }
+    results.innerHTML=matches.map(b=>`<div class="opt" data-i="${books.indexOf(b)}"><span style="font-weight:500">${b.t}</span> <span class="a">${b.a} · ${b.y}</span></div>`).join('');
+    results.style.display='block';
+    results.querySelectorAll('.opt').forEach(el=>{
+      el.addEventListener('click',()=>submit(books[+el.dataset.i]));
+    });
+  });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') results.style.display='none'; });
+
+  render();
+})();
+</script>
+</body>
+</html>
